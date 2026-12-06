@@ -153,7 +153,7 @@ Resources:
             Action:
               - logs:CreateLogStream
               - logs:PutLogEvents
-            Resource: !Sub "arn:${AWS::Partition}:logs:${Region}:${AWS::AccountId}:log-group:*"
+            Resource: !Sub "arn:${AWS::Partition}:logs:*:*:log-group:*"
           - Sid: AgentWorkloadIdentity
             Effect: Allow
             Action: bedrock-agentcore:GetWorkloadAccessToken*
@@ -186,7 +186,7 @@ Resources:
             Action:
               - logs:CreateLogGroup
               - logs:DescribeLogStreams
-            Resource: !Sub "arn:${AWS::Partition}:logs:${Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/*"
+            Resource: !Sub "arn:${AWS::Partition}:logs:*:*:log-group:/aws/bedrock-agentcore/runtimes/*"
           - Sid: SesSendAsThisApp
             Effect: Allow
             Action:
@@ -201,6 +201,15 @@ Resources:
               - social-messaging:SendWhatsAppMessage
               - social-messaging:GetWhatsAppMessageMedia
             Resource: !Sub "arn:${AWS::Partition}:social-messaging:${Region}:${AWS::AccountId}:phone-number-id/*"
+          # The account's shared lead-events bus (craftech/demos, not tagged as this app): LeadNotifier puts
+          # the lead events there (docs/architecture-guests.md §19). PutEvents only, that bus only. To fit
+          # IAM's 6,144 characters, four statements above and below name their region and account as `*`:
+          # log groups and EventBridge rules take no other account's caller, and DenyOtherRegions pins
+          # the region, so they allow exactly what they did.
+          - Sid: LeadsBus
+            Effect: Allow
+            Action: events:PutEvents
+            Resource: !Sub "arn:${AWS::Partition}:events:${Region}:${AWS::AccountId}:event-bus/demos-leads"
           - Sid: GuardDutyMalwareScanRule
             Effect: Allow
             Action:
@@ -208,7 +217,7 @@ Resources:
               - events:PutRule
               - events:PutTargets
               - events:RemoveTargets
-            Resource: !Sub "arn:${AWS::Partition}:events:${Region}:${AWS::AccountId}:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*"
+            Resource: !Sub "arn:${AWS::Partition}:events:*:*:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*"
             Condition:
               StringEquals:
                 events:ManagedBy: malware-protection-plan.guardduty.amazonaws.com
@@ -217,7 +226,7 @@ Resources:
             Action:
               - events:DescribeRule
               - events:ListTargetsByRule
-            Resource: !Sub "arn:${AWS::Partition}:events:${Region}:${AWS::AccountId}:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*"
+            Resource: !Sub "arn:${AWS::Partition}:events:*:*:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*"
           - Sid: GuardDutyMalwareScanMedia
             Effect: Allow
             Action:

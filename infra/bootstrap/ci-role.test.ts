@@ -123,7 +123,7 @@ describe("permissions of the deploy role and of the boundary", () => {
     // The Harness and Memory model goes through the app's tagged application inference profile (ADR-0021).
     expect(create).toContain("bedrock:CreateInferenceProfile");
     expect(create).toContain("aws:RequestTag/sst:app: !Ref AppName");
-    expect(template).not.toMatch(/contact-list|ContactList|sms-voice|s3vectors|states:|transcribe|event-bus\//);
+    expect(template).not.toMatch(/contact-list|ContactList|sms-voice|s3vectors|states:|transcribe|event-bus\/(?!demos-leads")/); // the one bus: LeadsBus
   });
 
   it("fences the runtime under the Harness by the name AgentCore gives it", () => {

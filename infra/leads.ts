@@ -19,6 +19,9 @@
 //                     no-reply@, `ses:Recipients` only `*@craftech.io` (SEND_LEAD_NOTICE). Invoked
 //                     asynchronously by the post-confirmation trigger (and by the Bff's repair), never
 //                     retried by Lambda: a lost notice is an alarm, a duplicate would reach a person.
+//                     It is also the one Lambda that publishes the lead events (`lead.registrado`,
+//                     `lead.verificado`) to the account's shared bus `demos-leads` (craftech/demos):
+//                     `events:PutEvents` on that bus only (docs/architecture-guests.md §19).
 //   auth-mail alerts  Cognito's emails leave without a configuration set, so their complaints and
 //                     bounces are only visible in the account's SES reputation. `SesComplaintRate`
 //                     (≥ 0.1 %) and `SesBounceRate` (≥ 2 %) publish to `<app>-auth-mail-alerts`, to
@@ -38,6 +41,7 @@ import { LeadNotifyEmail } from "./secrets";
 import { tableAccess } from "./storage";
 import { leadingKeysConditions, type IamCondition } from "./storage-keys";
 import { AuditLog, Leads, Runtime } from "./storage-tables";
+import { LEADS_EVENT_BUS } from "../packages/bff/src/leads/events";
 
 export { Leads };
 
@@ -92,6 +96,9 @@ export const sendLeadNoticeProbe = {
   conditions: leadNoticeProbeConditions(),
 };
 
+/** The account's shared lead-events bus (craftech/demos): the only bus LeadNotifier may put events on. */
+export const leadsEventBusArn = $interpolate`arn:aws:events:${region.region}:${caller.accountId}:event-bus/${LEADS_EVENT_BUS}`;
+
 const budget = SIGNUP_FUNCTION_BUDGETS.LeadNotifier;
 /** Its fence (WORLD_LEADING_KEYS): the daily counter of notices on Runtime and the signup audit partition. */
 const NOTICE_KEYS: readonly string[] = WORLD_LEADING_KEYS.LeadNotifier.write;
@@ -109,6 +116,7 @@ export const leadNotifier = new sst.aws.Function("LeadNotifier", {
     { actions: ["dynamodb:UpdateItem"], resources: [Runtime.arn], conditions: leadingKeysConditions(NOTICE_KEYS.filter((key) => key.startsWith("LEADNOTICE#"))) },
     tableAccess("AuditLog", "append", NOTICE_KEYS.filter((key) => key.startsWith("SIGNUP#AUD#"))),
     sendLeadNotice,
+    { actions: ["events:PutEvents"], resources: [leadsEventBusArn] },
   ]),
 });
 

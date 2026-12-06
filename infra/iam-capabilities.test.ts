@@ -226,7 +226,7 @@ describe("guest self-signup (docs/architecture-guests.md §12)", () => {
   });
 
   it("lets LeadNotifier send only from no-reply@ and only to @craftech.io", () => {
-    expect(expectedActions("LeadNotifier")).toEqual(["ses:SendEmail"]);
+    expect(expectedActions("LeadNotifier")).toEqual(["events:PutEvents", "ses:SendEmail"]);
     expect(entry("LeadNotifier").capabilities).not.toContain("PIPELINE");
     const statement = leadNoticeStatement({ account: "776805327629", region: "us-east-1" });
     const values = (test: string, variable: string) => statement.conditions.find((entry) => entry.test === test && entry.variable === variable)?.values ?? [];

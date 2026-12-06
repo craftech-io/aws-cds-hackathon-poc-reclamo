@@ -47,4 +47,14 @@ describe("the boundary allows every action a role of the app is granted", () => 
     expect(publishers).toEqual(["Bff"]);
     expect(read("infra/messaging-sms.ts")).toContain('{ effect: "deny" as const, actions: ["sns:Publish"], resources: [SMS_TOPICS_ARN] }');
   });
+
+  it("allows events:PutEvents, which only LeadNotifier is granted, on the shared bus demos-leads only (it carries another project's tag)", () => {
+    const putters = (Object.keys(LAMBDA_CAPABILITIES) as LambdaName[]).filter((fn) => expectedActions(fn).includes("events:PutEvents"));
+    expect(putters).toEqual(["LeadNotifier"]);
+    const bus = allows.find((statement) => statement.Sid === "LeadsBus");
+    expect(list(bus?.Action)).toEqual(["events:PutEvents"]);
+    expect(JSON.stringify(bus?.Resource)).toMatch(/:events:us-east-1:\d+:event-bus\/demos-leads"?$/);
+    expect(bus?.Condition).toBeUndefined();
+    expect(read("infra/leads.ts")).toContain('{ actions: ["events:PutEvents"], resources: [leadsEventBusArn] }');
+  });
 });

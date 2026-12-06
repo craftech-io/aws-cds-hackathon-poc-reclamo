@@ -154,7 +154,8 @@ export interface SendStatement {
 
 /** `ses:SendEmail` of SES v2; `Content.Raw` is authorized as `ses:SendRawEmail` (the v1 API is never called); never a wildcard. */
 export const SEND_ACTIONS: readonly string[] = CAPABILITIES.SEND_EMAIL.actions;
-export const LEAD_NOTICE_ACTIONS: readonly string[] = LAMBDA_CAPABILITIES.LeadNotifier.actions;
+/** The SES actions of LeadNotifier (its other action, `events:PutEvents`, has its own statement: infra/leads.ts). */
+export const LEAD_NOTICE_ACTIONS: readonly string[] = LAMBDA_CAPABILITIES.LeadNotifier.actions.filter((action) => action.startsWith("ses:"));
 
 /** Recipients IAM lets the gate reach; the exact demo addresses are a fence of code only (§14). */
 export const SEND_EMAIL_RECIPIENTS = [`*@${SES_SIMULATOR_DOMAIN}`, `*@${TEAM_DOMAIN}`] as const;
