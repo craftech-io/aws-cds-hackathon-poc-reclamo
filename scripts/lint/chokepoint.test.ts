@@ -17,6 +17,13 @@ describe("chokepoint [FL-110]", () => {
     expect(findCommands(`${TRANSPORTS_DIR}sms.ts`, source)).toEqual([]);
   });
 
+  it("[FL-133] fails on an EventBridge PutEvents (the lead events) outside outbound/transports/, the operator's script included", () => {
+    const source = "await bus.send(new PutEventsCommand({ Entries }));";
+    expect(findCommands("packages/bff/src/leads/notifier.ts", source)).toEqual([{ file: "packages/bff/src/leads/notifier.ts", line: 1, command: "PutEventsCommand" }]);
+    expect(findCommands("scripts/console/block-stage.ts", source)).toHaveLength(1);
+    expect(findCommands(`${TRANSPORTS_DIR}lead-events.ts`, source)).toEqual([]);
+  });
+
   it("fails on an SQS SendMessage outside worker/enqueue.ts, even inside the transports", () => {
     const source = "await sqs.send(new SendMessageCommand({ QueueUrl, MessageBody }));";
     expect(findCommands("packages/bff/src/routers/conversation.ts", source)).toHaveLength(1);

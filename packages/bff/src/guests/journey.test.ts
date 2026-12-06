@@ -36,7 +36,8 @@ describe("guest self-signup, end to end in memory [FL-112] [FL-113]", () => {
     expect(lead?.consents.terms.textVersion).toBe("signup-v2");
     expect(lead).toMatchObject({ phoneStatus: "PENDING" });
     expect((await harness.connector.worlds.getMeta(worldId))?.status).toBe("PHONE_PENDING");
-    expect(harness.invoked).toEqual({ worlds: [], notices: [] });
+    // Only the lead event of the registration (LeadNotifier publishes lead.registrado); world and notice wait.
+    expect(harness.invoked).toEqual({ worlds: [], notices: [{ leadId: sub, event: "REGISTERED" }] });
     expect(await harness.enrolPhone(sub)).toEqual({ status: "VERIFIED" });
     expect(harness.sms.outbox).toEqual([{ phone: "+5491155550100", text: expect.stringMatching(/^Tu código de Reclamo en regla es \d{6}\. Vence en 10 minutos\.$/) }]);
     expect(await harness.leads.getLead(sub)).toMatchObject({ phoneStatus: "VERIFIED", phone: "+5491155550100", phoneVerifiedAtReal: harness.now().toISOString() });
@@ -47,7 +48,7 @@ describe("guest self-signup, end to end in memory [FL-112] [FL-113]", () => {
     expect(staff?.automation).toBeUndefined();
     expect(harness.invoked.worlds).toHaveLength(1);
     expect(harness.invoked.worlds[0]).toMatchObject({ kind: "WORLD_CREATE", worldId });
-    expect(harness.invoked.notices).toEqual([{ leadId: sub }]);
+    expect(harness.invoked.notices).toEqual([{ leadId: sub, event: "REGISTERED" }, { leadId: sub }]);
     const ticket = await harness.store.get("Runtime", keys.runtime(worldId, "PROVISIONREQ", harness.invoked.worlds[0]?.requestId ?? ""));
     expect(ticket).toMatchObject({ status: "OPEN", attempts: 0 });
     expect((await harness.store.get("Leads", leadsKeys.canon(harness.hashes.canonHash("ana.prospecto@empresa-ficticia.ar"))))?.confirmed).toBe(1);
@@ -66,9 +67,9 @@ describe("guest self-signup, end to end in memory [FL-112] [FL-113]", () => {
     const confirmed = await harness.signup.confirm({ signupId, code: "123456" });
     expect(confirmed.status).toBe("CONFIRMED");
     expect(await harness.leads.getLead(user?.sub ?? "")).toBeDefined();
-    expect(harness.invoked.notices).toEqual([]);
+    expect(harness.invoked.notices).toEqual([{ leadId: user?.sub, event: "REGISTERED" }]);
     await harness.enrolPhone(user?.sub ?? "");
-    expect(harness.invoked.notices).toHaveLength(1);
+    expect(harness.invoked.notices).toEqual([{ leadId: user?.sub, event: "REGISTERED" }, { leadId: user?.sub }]);
   });
 });
 

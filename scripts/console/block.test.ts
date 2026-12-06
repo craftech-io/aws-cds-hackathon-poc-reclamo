@@ -11,7 +11,9 @@ import { mockClient } from "aws-sdk-client-mock";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryConnector } from "../../packages/bff/src/connector/memory/connector";
 import type { Key } from "../../packages/bff/src/connector/store";
+import { memoryLeadEvents } from "../../packages/bff/src/leads/events-doubles";
 import { secondFactorRuntimeKeys } from "../../packages/bff/src/leads/keys";
+import { leadsRepo } from "../../packages/bff/src/leads/repo";
 import { describeBlock, parseBlockArgs, runBlock, secondFactorPassPrefix } from "./block";
 
 const POOL = "us-east-1_TESTPOOL1";
@@ -34,8 +36,23 @@ async function rig() {
     for (const key of passes) if (key.pk.startsWith(prefix) && (await store.get("Runtime", key))) kept.push(key);
     return kept;
   };
-  const deps = { cognito: new CognitoIdentityProviderClient({}), userPoolId: POOL, store, runtimeKeys, now };
-  return { connector, store, deps, passes };
+  // The self-signup's lead (contact consent given); the guest-07 account has none.
+  await store.write(
+    leadsRepo({ store, now }).putLeadOp({
+      sub: SUB,
+      email: "ana@empresa-ficticia.ar",
+      locale: "es",
+      consents: { terms: { acceptedAtReal: "2026-11-27T12:00:00.000Z", textVersion: "signup-v2" }, contact: { accepted: true, atReal: "2026-11-27T12:00:00.000Z", textVersion: "signup-v2" } },
+      sourcePoc: "reclamo-en-regla",
+      emailHash: "a".repeat(64),
+      worldId: "gs-abcdefgh23",
+      signupAtReal: "2026-11-27T12:00:00.000Z",
+      confirmedAtReal: "2026-11-27T12:00:00.000Z",
+    }),
+  );
+  const events = memoryLeadEvents();
+  const deps = { cognito: new CognitoIdentityProviderClient({}), userPoolId: POOL, store, runtimeKeys, now, events };
+  return { connector, store, deps, passes, events };
 }
 
 beforeEach(() => {
@@ -48,6 +65,16 @@ beforeEach(() => {
 });
 
 describe("console:block [FL-132]", () => {
+  it("[FL-133] blocks even when the shared bus fails, and says so without the email", async () => {
+    const r = await rig();
+    r.events.failNext();
+    const report = await runBlock({ user: "ana@empresa-ficticia.ar", off: false }, r.deps);
+    expect(report.leadEvent).toBe("FAILED");
+    expect(await r.connector.worlds.getStaff("gs-abcdefgh23", "stf-gs-abcdefgh23")).toMatchObject({ blocked: true });
+    expect(describeBlock(report)).toContain("lead event: failed");
+    expect(describeBlock(report)).not.toContain("@");
+  });
+
   it("[FL-132] blocks: marks the account's staff rows, disables it, signs it out everywhere and deletes its SMS-code passes", async () => {
     const r = await rig();
     const report = await runBlock({ user: "ana@empresa-ficticia.ar", off: false }, r.deps);
@@ -59,7 +86,8 @@ describe("console:block [FL-132]", () => {
     expect(await r.store.get("Runtime", r.passes[0] as Key)).toBeUndefined();
     expect(await r.store.get("Runtime", r.passes[1] as Key)).toBeUndefined();
     expect(await r.store.get("Runtime", r.passes[2] as Key)).toBeDefined();
-    expect(report).toEqual({ mode: "block", subPrefix: SUB.slice(0, 8), staff: ["gs-abcdefgh23/stf-gs-abcdefgh23"], passesDeleted: 2 });
+    expect(report).toEqual({ mode: "block", subPrefix: SUB.slice(0, 8), staff: ["gs-abcdefgh23/stf-gs-abcdefgh23"], passesDeleted: 2, leadEvent: "PUBLISHED" });
+    expect(r.events.published).toEqual([{ type: "cuenta.bloqueada", detail: { version: 1, demo: "reclamo", cuentaId: SUB, email: "ana@empresa-ficticia.ar", ocurrioEn: "2026-11-27T18:00:00.000Z" } }]);
     expect(describeBlock(report)).not.toContain("@");
   });
 
@@ -73,13 +101,18 @@ describe("console:block [FL-132]", () => {
     expect(row).not.toHaveProperty("blockedAtReal");
     expect(row).toMatchObject({ active: true });
     expect(describeBlock(report)).toContain("unblocked");
+    expect(r.events.published.map((event) => event.type)).toEqual(["cuenta.bloqueada", "cuenta.desbloqueada"]);
   });
 
   it("[FL-132] finds a staff account by its email attribute when the username is not an email, and refuses an unknown one", async () => {
     const r = await rig();
     cognito.on(AdminGetUserCommand, { Username: "lucia@craftech.io" }).rejects(new UserNotFoundException({ message: "no", $metadata: {} }));
     cognito.on(ListUsersCommand, { Filter: 'email = "lucia@craftech.io"' }).resolves({ Users: [{ Username: "guest-07", Attributes: [{ Name: "sub", Value: OTHER_SUB }] }] });
-    expect((await runBlock({ user: "lucia@craftech.io", off: false }, r.deps)).staff).toEqual(["g07/stf-guest-07"]);
+    const staffReport = await runBlock({ user: "lucia@craftech.io", off: false }, r.deps);
+    expect(staffReport.staff).toEqual(["g07/stf-guest-07"]);
+    // A guest-NN or staff account has no lead: nothing goes to the shared bus.
+    expect(staffReport.leadEvent).toBe("NO_LEAD");
+    expect(r.events.published).toEqual([]);
     await expect(runBlock({ user: "nadie", off: false }, r.deps)).rejects.toThrow(RangeError);
   });
 

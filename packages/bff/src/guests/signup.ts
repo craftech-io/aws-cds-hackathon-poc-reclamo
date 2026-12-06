@@ -217,7 +217,7 @@ export function signupService(deps: SignupServiceDeps) {
       // The trigger registered it already, or this repairs a trigger that failed.
       const outcome = await registerSignup(request, request.sub, deps);
       if (outcome.status === "MISMATCH") return { status: "SIGNUP_RESTART" };
-      if (outcome.status === "REGISTERED") await afterRegistration(deps, outcome);
+      if (outcome.status === "REGISTERED") await afterRegistration(deps, outcome, request.sub);
       const meta = await deps.connector.worlds.getMeta(outcome.worldId, { consistent: true }).catch(() => undefined);
       return { status: "CONFIRMED", worldStatus: meta?.status ?? "REGISTERED", email: request.email };
     },

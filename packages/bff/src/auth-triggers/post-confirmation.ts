@@ -58,7 +58,7 @@ export async function onConfirmation(raw: unknown, deps: PostConfirmationDeps): 
     await auditEdge(deps, { action: "SIGNUP_REJECTED", outcome: "SIGNUP_MISMATCH", refs: { step: "post-confirmation" } });
     deps.log.warn("signup.post_confirmation.mismatch", {});
   } else if (outcome.status === "REGISTERED") {
-    await afterRegistration(deps, outcome);
+    await afterRegistration(deps, outcome, sub);
   }
   return outcome.status;
 }
