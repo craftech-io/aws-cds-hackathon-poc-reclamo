@@ -188,6 +188,7 @@ Generada desde las líneas "Prueba" de `docs/flows-catalog.md`; `npm run flows:c
 | FL-130 | Segundo factor por SMS en cada ingreso | `second-factor/service.test.ts`, `routers/phone.test.ts`, `worlds/guest-world.test.ts`, `views/phone/phone-model.test.ts` | — | `phone.spec.ts` | — | — | — |
 | FL-131 | Topes y reglas del código por SMS | `second-factor/service.test.ts`, `second-factor/phone-number.test.ts`, `lib/security-decision.test.ts`, `outbound/transports/sms.test.ts`, `infra/second-factor.test.ts`, `scripts/lint/chokepoint.test.ts`, `views/phone/phone-model.test.ts` | — | `phone.spec.ts` | — | — | — |
 | FL-132 | Cuenta bloqueada por el operador | `routers/blocked.test.ts`, `auth-triggers/triggers.test.ts`, `scripts/console/block.test.ts`, `views/phone/phone-model.test.ts` | — | `phone.spec.ts` | — | — | — |
+| FL-133 | Eventos de leads hacia el bus compartido | `leads/events.test.ts`, `scripts/console/block.test.ts`, `scripts/lint/chokepoint.test.ts` | — | — | — | — | — |
 <!-- MATRIX:END -->
 
 ## 3. Pruebas locales

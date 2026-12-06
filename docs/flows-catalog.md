@@ -1,4 +1,4 @@
-# Catálogo de flujos (FL-001 a FL-132)
+# Catálogo de flujos (FL-001 a FL-133)
 
 Ciento veintiocho flujos: caminos felices de cada tipo de reclamo, alternativas, controles de seguridad, política de canal, reloj regulatorio, flujos solo de consola y las superficies públicas con el alta propia de invitados. Cada flujo es una unidad de prueba: su fila en la matriz de `docs/test-plan.md` §2.2 lista las pruebas que lo prueban y `npm run flows:check` falla si un flujo no tiene fila o si una prueba citada no existe o no lleva la etiqueta del flujo.
 
@@ -960,3 +960,10 @@ Alta propia, leads y anti abuso: ADR-0020 y `docs/architecture-guests.md`. UX de
 - Estado esperado: con un token vigente y la sesión que ya pasó el código, la cuenta no accede a nada y no sale ningún SMS; un bloqueo que la caché de filas del contenedor todavía no vio igual frena todo SMS y todo código; la web muestra solo el aviso con el contacto de Craftech (`utm_content=account-blocked`); el reporte del script no muestra el email; ningún pedido de la web pone ni quita la marca.
 - Reglas: `docs/architecture-guests.md` §18.
 - Prueba: U `routers/blocked.test.ts`, `auth-triggers/triggers.test.ts`, `scripts/console/block.test.ts`, `views/phone/phone-model.test.ts` · UI `phone.spec.ts`.
+
+### FL-133 · Eventos de leads hacia el bus compartido
+- Actores: sistema, operador · Canal: EventBridge (`demos-leads`, del proyecto compartido de las demos) · Disparador: la confirmación del correo, el enrolamiento del celular y el comando de bloqueo.
+- Pasos: el registro invoca `LeadNotifier` con `event: "REGISTERED"`, que publica `lead.registrado`; el enrolamiento lo invoca como siempre y publica `lead.verificado` antes del aviso; `console:block` publica `cuenta.bloqueada` y `--off` `cuenta.desbloqueada`. Un `PutEvents` por evento, 2 s, un intento, solo desde `outbound/transports/lead-events.ts`.
+- Estado esperado: cada evento con el contrato común (versión 1, `demo: "reclamo"`, `cuentaId`, `email` en minúsculas, `ocurrioEn` y los campos de su momento); nada para `@craftech.io`, el simulador de SES, una cuenta de QA, una sin consentimiento de contacto, ni para el personal y `guest-NN`; una falla deja `lead.event_failed` sin el correo y el alta, el enrolamiento y el bloqueo siguen igual.
+- Reglas: `docs/architecture-guests.md` §19.
+- Prueba: U `leads/events.test.ts`, `scripts/console/block.test.ts`, `scripts/lint/chokepoint.test.ts`.
