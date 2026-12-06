@@ -431,3 +431,23 @@ Bloquear, en este orden: la marca en cada fila `STAFF#` del `sub` (desde esa esc
 
 **Límite conocido.** Fuera del código por SMS, un contenedor que leyó la fila antes del bloqueo puede seguir aceptando la sesión hasta 60 s (la caché de filas) y un pase leído hasta 60 s (`passCacheSeconds`); el script borra los pases, y el SMS y el código se frenan en el acto.
 
+## 19. Eventos de leads hacia el bus compartido `demos-leads`
+
+Decisión del dueño (06/12/2026): toda persona registrada en una demo que no esté bloqueada es un lead en HubSpot, y se la saca si después se la bloquea. Lo hace un circuito compartido de las siete demos (proyecto `craftech/demos` del repo `labs`: el bus `demos-leads`, su consumidor, el registro propio y la conciliación horaria). Este app **solo publica** eventos en el bus; nunca llama a HubSpot. Flujo FL-133.
+
+**Dónde vive en el código.** `packages/bff/src/leads/events.ts` (el contrato, las exclusiones y `publishLeadEvent`), `leads/events-doubles.ts` (el doble en memoria de las pruebas), `outbound/transports/lead-events.ts` (el único `PutEvents` del app, cubierto por `lint:chokepoint`) y `leads/notifier.ts` (`LeadNotifier`, la única Lambda que publica).
+
+| Evento (`DetailType`) | Cuándo | Quién publica |
+|---|---|---|
+| `lead.registrado` | La cuenta confirmó el correo: el registro (trigger post-confirmation, o la reparación de `signup.confirm`) invoca `LeadNotifier` en asíncrono con `{leadId, event: "REGISTERED"}` (`guests/service-deps.ts` `afterRegistration`), que relee el lead y publica nombre, empresa, rol, idioma, consentimiento de contacto con su versión y UTM (`source`, `campaign`). No manda el aviso: el aviso sigue esperando el celular (§17.4) | `LeadNotifier` |
+| `lead.verificado` | La cuenta verificó su celular en el enrolamiento (donde sale el aviso de lead, nunca en un ingreso): `LeadNotifier` publica el celular verificado antes del aviso y haga lo que haga el aviso (tope, casilla sin configurar, ya avisado) | `LeadNotifier` |
+| `cuenta.bloqueada` / `cuenta.desbloqueada` | El operador corre `npm run console:block -- --user <usuario o email>` (o `--off`, §18) | `scripts/console/block.ts`, con el profile del operador |
+
+`Source` `craftech.demos`, `EventBusName` `demos-leads`, `Detail` versión 1 del contrato común (`demo: "reclamo"`, `cuentaId` = `sub`, `email` en minúsculas, `ocurrioEn`; los nombres de campo son los del contrato, en español).
+
+**Nunca para una cuenta excluida** (`leadEventExclusion`): `@craftech.io`, el simulador de SES (`@simulator.amazonses.com`), la del ejecutor de escenarios (lead de QA, marcado por el servidor), una cuenta que **no aceptó el contacto**, y las que no son un lead de alta propia (personal y `guest-NN` no tienen lead: el comando de bloqueo no publica nada para ellas).
+
+**En el mejor esfuerzo.** `PutEvents` con 2 s y un solo intento (`maxAttempts: 1`, ningún reintento propio, para no duplicar). Si falla (o el bus rechaza la entrada), una línea de operación `lead.event_failed` con el tipo de evento, sin el correo ni el teléfono, y el flujo sigue igual: nunca falla un alta, un enrolamiento ni un bloqueo por el bus. La conciliación horaria del proyecto compartido recupera lo perdido.
+
+**Permisos.** `LeadNotifier`: `events:PutEvents` solo sobre `arn:aws:events:us-east-1:776805327629:event-bus/demos-leads` (`infra/leads.ts`). El techo de permisos (`DeployBoundary` de `infra/bootstrap/ci-role.yaml`) lo permite en el statement `LeadsBus`, porque el bus lleva el tag de otro proyecto; **se aplica a mano** (ver `infra/bootstrap/README.md`). Para entrar en los 6.144 caracteres de IAM, cuatro statements del techo nombran región y cuenta como `*` (`WriteLogs`, `HarnessRuntimeLogGroups` y los dos de la regla de GuardDuty): los grupos de logs y las reglas de EventBridge no aceptan llamadores de otra cuenta y `DenyOtherRegions` fija la región, así que permiten exactamente lo mismo. El comando de bloqueo corre con el profile del operador.
+

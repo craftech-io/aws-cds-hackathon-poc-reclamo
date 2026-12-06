@@ -11,7 +11,11 @@
 // disabled, every session signed out (refresh tokens stop working) and the passes of the SMS code of
 // its sessions deleted (`Runtime/SECONDFACTOR#<sub>#*`). Unblocking: the Cognito user enabled and the
 // mark cleared (an account that was inactive before stays inactive). Both are idempotent and audited
-// (`ACCOUNT_BLOCKED` / `ACCOUNT_UNBLOCKED`, with the staff ids only). A web request never writes or
+// (`ACCOUNT_BLOCKED` / `ACCOUNT_UNBLOCKED`, with the staff ids only). A self-signup lead also gets its
+// `cuenta.bloqueada` / `cuenta.desbloqueada` on the shared bus `demos-leads` (packages/bff/src/leads/
+// events.ts), unless it is excluded (`@craftech.io`, the mailbox simulator, a test account, no contact
+// consent); staff and `guest-NN` accounts have no lead and publish nothing. Best effort: a failed
+// publish is one line and changes nothing of the block. A web request never writes or
 // clears the mark. Nothing personal is printed: a self-signup's username is its email, so the report
 // names the account by the prefix of its `sub`.
 import { resolve } from "node:path";
@@ -27,7 +31,9 @@ import {
 import { worldsRepo } from "../../packages/bff/src/connector/repos/worlds";
 import type { Key, TableStore } from "../../packages/bff/src/connector/store";
 import { normalizeEmail } from "../../packages/bff/src/guests/email-domain";
-import { edgeAuditOp } from "../../packages/bff/src/leads/repo";
+import { type LeadEventPublisher, type PublishOutcome, accountEvent, publishLeadEvent } from "../../packages/bff/src/leads/events";
+import { edgeAuditOp, leadsRepo } from "../../packages/bff/src/leads/repo";
+import { createLogger } from "../../packages/bff/src/lib/log";
 import { ulid } from "../../packages/bff/src/lib/crypto";
 import { parseFlags } from "../channels/cli-args";
 
@@ -38,6 +44,8 @@ export interface BlockDeps {
   /** Keys of `Runtime` whose `pk` starts with the prefix (a filtered `Scan`: no index covers them). */
   readonly runtimeKeys: (pkPrefix: string) => Promise<readonly Key[]>;
   readonly now: () => Date;
+  /** The shared lead-events bus (packages/bff/src/outbound/transports/lead-events.ts), or its memory double. */
+  readonly events: LeadEventPublisher;
 }
 
 export interface BlockArgs {
@@ -52,6 +60,8 @@ export interface BlockReport {
   readonly staff: readonly string[];
   /** Passes of the SMS code deleted (block only). */
   readonly passesDeleted: number;
+  /** The `cuenta.*` event of the shared bus: published, excluded (or no lead), or failed (one line). */
+  readonly leadEvent: PublishOutcome | "NO_LEAD";
 }
 
 export function parseBlockArgs(argv: readonly string[]): BlockArgs {
@@ -120,13 +130,16 @@ export async function runBlock(args: BlockArgs, deps: BlockDeps): Promise<BlockR
   const now = deps.now();
   const action = args.off ? "ACCOUNT_UNBLOCKED" : "ACCOUNT_BLOCKED";
   await deps.store.write(edgeAuditOp({ action, outcome: rows.length > 0 ? "STAFF_MARKED" : "NO_STAFF_ROW", refs: { staff: staff.join(",") || "-" } }, ulid(now.getTime()), now));
-  return { mode: args.off ? "unblock" : "block", subPrefix: account.sub.slice(0, 8), staff, passesDeleted };
+  const lead = await leadsRepo({ store: deps.store, now: deps.now }).getLead(account.sub);
+  const leadEvent = lead ? await publishLeadEvent(deps.events, lead, accountEvent(lead, !args.off, now), createLogger({ bindings: { service: "console-block" } })) : "NO_LEAD";
+  return { mode: args.off ? "unblock" : "block", subPrefix: account.sub.slice(0, 8), staff, passesDeleted, leadEvent };
 }
 
 export function describeBlock(report: BlockReport): string {
   const rows = report.staff.length > 0 ? report.staff.join(", ") : "no staff row";
-  if (report.mode === "unblock") return `console:block: account ${report.subPrefix}… unblocked and enabled (${rows}).`;
-  return `console:block: account ${report.subPrefix}… blocked, disabled and signed out (${rows}); ${report.passesDeleted} SMS-code pass(es) deleted.`;
+  const event = `lead event: ${report.leadEvent.toLowerCase().replace("_", " ")}`;
+  if (report.mode === "unblock") return `console:block: account ${report.subPrefix}… unblocked and enabled (${rows}); ${event}.`;
+  return `console:block: account ${report.subPrefix}… blocked, disabled and signed out (${rows}); ${report.passesDeleted} SMS-code pass(es) deleted; ${event}.`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

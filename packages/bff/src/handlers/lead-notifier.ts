@@ -1,7 +1,8 @@
 /// <reference path="../../sst-env.d.ts" />
 // Lambda entry of `LeadNotifier` (infra/leads.ts `LEAD_NOTIFIER_HANDLER`, docs/architecture-guests.md
-// §9, FL-126). The post-confirmation trigger (or the Bff's repair) invokes it asynchronously with only
-// `{leadId}`; leads/notifier.ts decides (one notice per lead, 100 a real day, never a QA lead, nothing
+// §9, §19, FL-126). The registration (post-confirmation trigger or the Bff's repair) invokes it
+// asynchronously with `{leadId, event: "REGISTERED"}` for the lead event only, and the enrolment of the
+// mobile with `{leadId}`; leads/notifier.ts decides (one notice per lead, 100 a real day, never a QA lead, nothing
 // while `LeadNotifyEmail` is `not-configured`) and outbound/transports/lead-notice.ts sends the
 // plain-text notice to the one @craftech.io mailbox of the secret. The sender comes from the linked
 // `LeadNotice`, the mailbox from the secret: never from the environment, never written in the code.
@@ -14,6 +15,7 @@ import { leadsRepo } from "../leads/repo";
 import { type LogSink, createLogger } from "../lib/log";
 import { readLinked } from "../lib/resource";
 import { secretValue } from "../lib/secrets";
+import { eventBridgeLeadEvents } from "../outbound/transports/lead-events";
 import { LeadNoticeLink, sesLeadNoticeTransport } from "../outbound/transports/lead-notice";
 
 export type LeadNotifierAdapters = Omit<LeadNotifierDeps, "log">;
@@ -31,6 +33,7 @@ function stageAdapters(): LeadNotifierAdapters {
       caps: signupCaps(ctx),
       transport: sesLeadNoticeTransport(readLinked("LeadNotice", LeadNoticeLink).from),
       mailbox: () => secretValue("LeadNotifyEmail"),
+      events: eventBridgeLeadEvents(),
     };
   }
   return adapters;

@@ -136,4 +136,5 @@ export const FIXED_NAMES: ReadonlyArray<readonly [string, string]> = [
   ["aws-cds-hackathon-poc-reclamo-poc-edge", `${P}wafv2:${REGIONAL}:global/webacl/\${AppName}-\${DeployStage}-edge/*"`],
   ["aws-cds-hackathon-poc-reclamo-poc-auth", `${P}wafv2:${REGIONAL}:regional/webacl/\${AppName}-\${DeployStage}-auth/*"`],
   ["demos-borde", `${P}wafv2:${REGIONAL}:global/webacl/demos-borde/*"`],
+  ["demos-leads", `${P}events:${REGIONAL}:event-bus/demos-leads"`],
 ];

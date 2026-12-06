@@ -57,6 +57,10 @@ _Avoid_: OTP, MFA (el TOTP de Cognito es otra cosa), desafío (es el del cliente
 Marca del operador en las filas `STAFF#` de una cuenta (`npm run console:block`, `docs/architecture-guests.md` §18): todo procedimiento, también el código por SMS, responde `ACCOUNT_BLOCKED`. La pone y la quita solo el script; además deshabilita la cuenta en Cognito, cierra sus sesiones y borra sus pases del código por SMS.
 _Avoid_: cuenta inactiva (`active: false` es otra cosa: un mundo vencido o un lead borrado)
 
+**Evento de lead** (`LeadEvent`):
+Lo que este app publica en el bus compartido `demos-leads` para que el circuito común de las demos cargue o saque el contacto de HubSpot: `lead.registrado`, `lead.verificado`, `cuenta.bloqueada`, `cuenta.desbloqueada` (`docs/architecture-guests.md` §19). Nunca para una cuenta excluida ni sin consentimiento de contacto; si falla, el flujo sigue.
+_Avoid_: aviso de lead (es el email interno a Craftech, otra cosa)
+
 **Región de casa** (`HOME_PREFIXES`):
 Los prefijos de país para los que es la demo (Latinoamérica, `docs/architecture-guests.md` §17.7). El código por SMS se manda solo a países de América (`+1` y `+5`): un celular de América de fuera de casa se acepta, pero sus SMS comparten un cupo de 5 por día en toda la demo; uno de fuera de América se rechaza (`PHONE_COUNTRY_NOT_ALLOWED`). Un rango que no es de un celular de persona (máquinas, satelitales, redes internacionales) se rechaza siempre.
 _Avoid_: país permitido (los de América de fuera de casa también se aceptan)

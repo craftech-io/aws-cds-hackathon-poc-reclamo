@@ -19,8 +19,11 @@ import { guestQueueAttributes } from "../worlds/meta";
 export const WorldCreateRequest = z.object({ kind: z.literal("WORLD_CREATE"), worldId: WorldId, requestId: z.string().regex(/^[0-9A-Z]{26}$/) }).strict();
 export type WorldCreateRequest = z.infer<typeof WorldCreateRequest>;
 
-/** What `LeadNotifier` receives: the lead's `sub` and nothing else. */
-export const LeadNoticeRequest = z.object({ leadId: z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, "a Cognito sub") }).strict();
+/**
+ * What `LeadNotifier` receives: the lead's `sub` and nothing else; `event: "REGISTERED"` when the
+ * registration asks for its `lead.registrado` (leads/events.ts), absent at the enrolment of the mobile.
+ */
+export const LeadNoticeRequest = z.object({ leadId: z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, "a Cognito sub"), event: z.literal("REGISTERED").optional() }).strict();
 export type LeadNoticeRequest = z.infer<typeof LeadNoticeRequest>;
 
 export const ProvisionTicketStatus = z.enum(["OPEN", "CLAIMED", "DONE"]);

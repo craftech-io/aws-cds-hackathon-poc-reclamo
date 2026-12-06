@@ -329,9 +329,9 @@ export const LAMBDA_CAPABILITIES = {
     capabilities: [],
     tables: { Runtime: "write", AuditLog: "append" },
     secrets: ["LeadNotifyEmail"],
-    actions: ["ses:SendEmail"],
+    actions: ["ses:SendEmail", "events:PutEvents"],
     fence:
-      "SEND_LEAD_NOTICE (messaging-email-spec.ts leadNoticeStatement): identity of the app, ses:FromAddress no-reply@reclamo.demo.craftech.io, ForAllValues:StringLike ses:Recipients *@craftech.io + Null guards; Runtime UpdateItem of LEADNOTICE#* and AuditLog PutItem of SIGNUP#AUD#* (WORLD_LEADING_KEYS); Leads by LEADS_GRANTS (GetItem/UpdateItem of LEAD#); no PIPELINE",
+      "SEND_LEAD_NOTICE (messaging-email-spec.ts leadNoticeStatement): identity of the app, ses:FromAddress no-reply@reclamo.demo.craftech.io, ForAllValues:StringLike ses:Recipients *@craftech.io + Null guards; events:PutEvents only on the shared bus event-bus/demos-leads (the lead events, docs/architecture-guests.md §19); Runtime UpdateItem of LEADNOTICE#* and AuditLog PutItem of SIGNUP#AUD#* (WORLD_LEADING_KEYS); Leads by LEADS_GRANTS (GetItem/UpdateItem of LEAD#); no PIPELINE",
   },
 } as const satisfies Record<string, LambdaCapabilities>;
 

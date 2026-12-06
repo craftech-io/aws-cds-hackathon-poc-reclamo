@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { LeadNotice } from "../leads/notice";
 import { type LeadNotifierDeps, notifyLead } from "../leads/notifier";
 import { createSignupHarness, silentLogger, startInput } from "../guests/testing/harness";
+import { memoryLeadEvents } from "../leads/events-doubles";
 import { createLeadNotifierHandler } from "./lead-notifier";
 
 async function confirmedLead(verified = true) {
@@ -28,6 +29,7 @@ async function confirmedLead(verified = true) {
       },
     },
     mailbox: () => mailbox,
+    events: memoryLeadEvents(),
     log: silentLogger(),
   };
   return {

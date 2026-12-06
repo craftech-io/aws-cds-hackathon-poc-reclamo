@@ -231,7 +231,7 @@ describe("SEND_LEAD_NOTICE of LeadNotifier (docs/architecture-guests.md §12)", 
   const statement = leadNoticeStatement(PLACE);
 
   it("grants ses:SendEmail on the identity only, from no-reply@ to @craftech.io, with both Null guards", () => {
-    expect(statement.actions).toEqual([...LAMBDA_CAPABILITIES.LeadNotifier.actions]);
+    expect(statement.actions).toEqual(LAMBDA_CAPABILITIES.LeadNotifier.actions.filter((action) => action.startsWith("ses:")));
     expect(statement.resources).toEqual([sesIdentityArn(PLACE)]);
     expect(condition(statement, "StringEquals", "ses:FromAddress")).toEqual([NO_REPLY_FROM_ADDRESS]);
     expect(condition(statement, "ForAllValues:StringLike", "ses:Recipients")).toEqual(["*@craftech.io"]);

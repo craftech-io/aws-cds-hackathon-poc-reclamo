@@ -41,6 +41,7 @@ Nombres fijos (sin prefijo de stage, únicos por cuenta, dentro de la cerca del 
 | Rol del plan de malware | `aws-cds-hackathon-poc-reclamo-poc-malware-plan` | `iam:PassRole` del rol de deploy a GuardDuty, cercado por ARN (§6, §14) |
 | Topic de presupuesto | `aws-cds-hackathon-poc-reclamo-budget-alerts` | AWS Budgets publica el 100 % → `BudgetBreaker` (§12) |
 | Web ACL de borde | `demos-borde` (`CLOUDFRONT`, compartida de las demos, de `craftech/demos`) | El app solo la lee y la asocia (`SharedEdgeWebAcl`); su ACL propia `aws-cds-hackathon-poc-reclamo-poc-edge` se retira y el bootstrap conserva su cerca por nombre para poder borrarla (`docs/architecture-guests.md` §8, §12) |
+| Bus de eventos de leads | `demos-leads` (EventBridge, compartido de las demos, de `craftech/demos`) | Solo `events:PutEvents` de `LeadNotifier` sobre ese bus; el techo de permisos lo permite en el statement `LeadsBus` (`docs/architecture-guests.md` §19) |
 | Web ACL de Cognito | `aws-cds-hackathon-poc-reclamo-poc-auth` (`REGIONAL`) | Ídem; asociada al user pool |
 
 `ci-role.test.ts` verifica que cada nombre fijo está cubierto por un statement con su ARN exacto.
